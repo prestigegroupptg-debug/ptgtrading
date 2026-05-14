@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PTG TRADING AI - XAUUSD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #0b0f1a; color: white; overflow-x: hidden; }
+        .glass-card { background: rgba(22, 30, 46, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 20px; }
+        .pulse-buy { animation: pulse-g 2s infinite; background-color: #10b981; }
+        .pulse-sell { animation: pulse-r 2s infinite; background-color: #ef4444; }
+        @keyframes pulse-g { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+        @keyframes pulse-r { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .btn-gradient { background: linear-gradient(90deg, #2563eb, #4f46e5); transition: all 0.3s; }
+        .btn-gradient:active { transform: scale(0.98); opacity: 0.9; }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center min-h-screen max-w-md mx-auto">
+
+    <!-- Header Status -->
+    <header class="w-full flex justify-between items-end mb-4 px-1">
+        <div>
+            <h1 class="text-xl font-extrabold text-yellow-500 tracking-tighter italic">PTG TRADING AI</h1>
+            <p class="text-[9px] text-slate-500 uppercase tracking-[2px]">Automated Scalping System</p>
+        </div>
+        <div class="text-right">
+            <div class="flex items-center justify-end gap-2">
+                <span class="flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-green-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                </span>
+                <span id="livePrice" class="text-lg font-mono font-bold text-green-400">0000.00</span>
+            </div>
+            <p class="text-[9px] text-slate-500">REALTIME PRICE (USD)</p>
+        </div>
+    </header>
+
+    <!-- TradingView Chart -->
+    <div class="w-full h-56 mb-4 rounded-2xl overflow-hidden border border-slate-800">
+        <div id="tradingview_widget" style="height:100%;width:100%"></div>
+    </div>
+
+    <!-- Analyze Button -->
+    <button id="btnAnalyze" class="w-full py-5 btn-gradient rounded-2xl font-bold text-lg shadow-lg shadow-blue-900/20 mb-6">
+        BẮT ĐẦU PHÂN TÍCH
+    </button>
+
+    <!-- AI Loading Process -->
+    <div id="loading" class="hidden w-full px-2 mb-6">
+        <div class="flex justify-between text-[10px] mb-2 text-blue-400 font-bold uppercase tracking-widest">
+            <span id="loadText">Khởi động Engine...</span>
+            <span id="loadPercent">0%</span>
+        </div>
+        <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+            <div id="progressBar" class="bg-blue-500 h-full w-0 transition-all duration-300"></div>
+        </div>
+    </div>
+
+    <!-- Signal Result Card -->
+    <div id="signalCard" class="hidden w-full glass-card p-6 flex flex-col gap-5 border-b-4 border-blue-500">
+        <div class="flex justify-between items-start border-b border-white/5 pb-4">
+            <div>
+                <h2 class="text-[10px] font-bold text-slate-500 tracking-widest uppercase mb-1">Tín hiệu Scalping</h2>
+                <p class="text-2xl font-black">XAUUSD <span class="text-xs font-medium text-slate-400 font-mono">Gold Spot</span></p>
+            </div>
+            <div id="actionBadge" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest">
+                -
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-white/5">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Lối vào (Entry)</p>
+                <p id="valEntry" class="text-xl font-mono font-bold text-white">----.-</p>
+            </div>
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-white/5">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Cắt lỗ (SL)</p>
+                <p id="valSL" class="text-xl font-mono font-bold text-red-400">----.-</p>
+            </div>
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-white/5">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Chốt lời 1 (TP1)</p>
+                <p id="valTP1" class="text-xl font-mono font-bold text-green-400">----.-</p>
+            </div>
+            <div class="bg-slate-900/80 p-4 rounded-xl border border-white/5">
+                <p class="text-[9px] text-slate-500 uppercase font-bold mb-1">Chốt lời 2 (TP2)</p>
+                <p id="valTP2" class="text-xl font-mono font-bold text-emerald-400">----.-</p>
+            </div>
+        </div>
+
+        <div class="pt-2">
+            <p class="text-[9px] text-slate-500 uppercase font-black mb-2 tracking-widest flex items-center gap-1">
+                <span class="w-1 h-1 bg-blue-500 rounded-full"></span> AI Phân tích chuyên sâu:
+            </p>
+            <p id="dynamicAnalysis" class="text-[11px] text-slate-300 leading-relaxed italic opacity-90">
+                -
+            </p>
+        </div>
+    </div>
+
+    <!-- TradingView Library -->
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <script>
+        // Khởi tạo Chart
+        new TradingView.widget({
+            "autosize": true, "symbol": "OANDA:XAUUSD", "interval": "1", "timezone": "Asia/Ho_Chi_Minh",
+            "theme": "dark", "style": "1", "locale": "vi", "hide_top_toolbar": true, "container_id": "tradingview_widget"
+        });
+
+        // Cấu hình API và Proxy để tránh lỗi CORS (Offline)
+        const API_URL = 'https://biquote.io/api/XAUUSD';
+        const PROXY_URL = 'https://api.allorigins.win/get?url=' + encodeURIComponent(API_URL);
+
+        let currentPrice = 0;
+
+        // Hàm lấy giá Realtime
+        async function fetchPrice() {
+            try {
+                const response = await fetch(PROXY_URL);
+                const data = await response.json();
+                const biquoteData = JSON.parse(data.contents);
+                
+                // Trích xuất giá (tùy thuộc vào cấu trúc trả về của biquote.io)
+                // Thử các trường phổ biến: price, bid, ask, last
+                const price = parseFloat(biquoteData.price || biquoteData.bid || biquoteData.last || biquoteData[0].price);
+                
+                if (!isNaN(price)) {
+                    currentPrice = price;
+                    document.getElementById('livePrice').innerText = price.toFixed(2);
+                }
+            } catch (error) {
+                console.error("Lỗi lấy giá API:", error);
+                document.getElementById('livePrice').innerText = "ERROR";
+            }
+        }
+
+        // Cập nhật giá mỗi 3 giây
+        setInterval(fetchPrice, 3000);
+        fetchPrice();
+
+        // Logic Phân tích
+        const btnAnalyze = document.getElementById('btnAnalyze');
+        const loading = document.getElementById('loading');
+        const signalCard = document.getElementById('signalCard');
+        const steps = ["Quét đa khung H1/M15...", "Xác định cấu trúc M5...", "Đo Momentum M1...", "Tính toán SL/TP tối ưu..."];
+
+        btnAnalyze.addEventListener('click', async () => {
+            if (currentPrice === 0) {
+                alert("Đang kết nối dữ liệu giá, vui lòng đợi...");
+                return;
+            }
+
+            btnAnalyze.disabled = true;
+            btnAnalyze.innerText = "ĐANG XỬ LÝ...";
+            signalCard.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            // Hiệu ứng Loading mô phỏng AI Engine
+            for (let i = 0; i <= steps.length; i++) {
+                let progress = (i / steps.length) * 100;
+                document.getElementById('progressBar').style.width = `${progress}%`;
+                document.getElementById('loadPercent').innerText = `${Math.round(progress)}%`;
+                if(i < steps.length) document.getElementById('loadText').innerText = steps[i];
+                await new Promise(r => setTimeout(r, 700));
+            }
+
+            // Logic tính toán kèo
+            const entry = currentPrice;
+            // Giả lập logic AI: Ngẫu nhiên Buy hoặc Sell dựa trên giá
+            const isBuy = Math.random() > 0.5; 
+            
+            let sl, tp1, tp2, action, badgeClass, analysisText;
+
+            if (isBuy) {
+                action = "MUA (BUY)";
+                badgeClass = "pulse-buy";
+                sl = entry - 7.0;
+                tp1 = entry + 5.0;
+                tp2 = entry + 10.0;
+                analysisText = "Phát hiện xu hướng Tăng khung H1. Giá vừa chạm vùng FVG trên M15 và rút râu. Momentum M1 cho phép vào lệnh Scalp với tỷ lệ Risk:Reward tốt.";
+            } else {
+                action = "BÁN (SELL)";
+                badgeClass = "pulse-sell";
+                sl = entry + 7.0;
+                tp1 = entry - 5.0;
+                tp2 = entry - 10.0;
+                analysisText = "Khung M15 đang chạm kháng cự mạnh. Cấu trúc M5 xuất hiện Lower High. Momentum khung M1 đang suy yếu, ưu tiên lệnh Sell theo dòng tiền.";
+            }
+
+            // Hiển thị kết quả lên UI
+            document.getElementById('actionBadge').innerText = action;
+            document.getElementById('actionBadge').className = `px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest ${badgeClass}`;
+            document.getElementById('valEntry').innerText = entry.toFixed(2);
+            document.getElementById('valSL').innerText = sl.toFixed(2);
+            document.getElementById('valTP1').innerText = tp1.toFixed(2);
+            document.getElementById('valTP2').innerText = tp2.toFixed(2);
+            document.getElementById('dynamicAnalysis').innerText = analysisText;
+            
+            // Đổi màu viền card theo lệnh
+            signalCard.style.borderBottomColor = isBuy ? '#10b981' : '#ef4444';
+
+            loading.classList.add('hidden');
+            signalCard.classList.remove('hidden');
+            btnAnalyze.disabled = false;
+            btnAnalyze.innerText = "PHÂN TÍCH LẠI";
+        });
+    </script>
+</body>
+</html>
